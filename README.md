@@ -51,7 +51,7 @@ Once the filetree package is installed and enabled.  There are a few ways to bri
 | `filetree-show-recentf-files`       | recentf-list                                                                                   |
 | `filetree-show-cur-dir`             | current dir (from filetree, file buffer, eshell, or dired)                                     |
 | `filetree-show-cur-dir-recursively` | current dir recursively (from filetree, file buffer, eshell, or dired)                         |
-| `filetree-show-vc-dir-recursively`  | version control root of current dir recursively (from filetree, file buffer, eshell, or dired) |
+| `filetree-show-vc-root-dir-recursively`  | version control root of current dir recursively (from filetree, file buffer, eshell, or dired) |
 | `filetree-show-cur-buffers`         | buffer-list                                                                                    |
 | `filetree-show-files-with-notes`    | populate file list with files with "notes"                                                     |
 | `filetree-select-file-list`         | select file list from previously saved lists                                                   |
@@ -298,6 +298,14 @@ Users can define custom operations on a list of marked files by adding to the cu
 The variable *filetree-exclude-list* is a list of regex for files to ignore.  The marks used to draw the file trees can be customized.  These can be found in the customization group *filetree-symb-for*.  The default face is specified by *filetree-default-file-face*.
 
 # Versions
+* **v1.2.1**
+    * Fix for compatibility issue with newer versions of transient (0.9+): menus failed with "Wrong type argument: stringp" (#18)
+    * Fixed saving/deleting saved file lists removing other lists with similar names
+    * Fixed moving/copying marked files to a directory entered without a trailing slash
+    * Fixed flat view failing on large or empty file lists
+    * Narrow/remove/mark on directories no longer treat the path as a regex
+    * Default regexes in *filetree-filetype-list* and *filetree-exclude-list* are now escaped and anchored
+      (if you saved your own values for these through Customize, they are kept as-is)
 * **v1.2**
     * Fix for compatibility issue with newer versions of transient -- now requires v0.4.0
 * **v1.1**
