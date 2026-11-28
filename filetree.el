@@ -6,7 +6,7 @@
 ;; URL: https://github.com/knpatel401/filetree
 ;; Package-Requires: ((dash "2.12.0") (helm "3.7.0")
 ;;                    (seq "2.23") (transient "0.4.0"))
-;; Version: 1.2
+;; Version: 1.2.1
 
 ;; This program is free software; you can redistribute it and/or modify
 ;; it under the terms of the GNU General Public License as published by
@@ -77,7 +77,7 @@
   :group 'files
   :prefix "filetree-")
 
-(defvar filetree-version "1.2")
+(defvar filetree-version "1.2.1")
 
 (defconst filetree-buffer-name "*filetree*")
 
@@ -132,7 +132,7 @@ This can also be toggled using `filetree-toggle-preview-buffer'."
   :group 'filetree-configurations
   :type 'boolean)
 (defcustom filetree-exclude-list
-  '("~$" "#$" ".git\/" ".gitignore$" "\/\.\/$" "\/\.\.\/$" ".DS_Store$")
+  '("~$" "#$" "\\.git/" "\\.gitignore$" "/\\./$" "/\\.\\./$" "\\.DS_Store$")
   "List of regex for files to exclude from file list."
   :group 'filetree-configurations
   :type '(repeat regexp))
@@ -187,13 +187,13 @@ list has the following entries:
 
 (defcustom filetree-filetype-list
   '(;;(" " "No Filter"      "" "default")
-    ("p" "Python"      "\.py$"   "filetree-python-face")
-    ("o" "Org-mode"    "\.org$"  "filetree-org-mode-face")
-    ("e" "elisp"       "\\(?:\\.e\\(?:l\\|macs\\)\\)" "filetree-elisp-face")
-    ("c" "C"           "\\(?:\\.[ch]$\\|\\.cpp\\)"    "filetree-C-face")
-    ("d" "PDF"         "\.pdf$"  "filetree-pdf-face")
-    ("m" "Matlab"      "\.m$"    "filetree-matlab-face")
-    ("t" "Text"        "\.txt$"  "filetree-text-mode-face"))
+    ("p" "Python"      "\\.py$"  "filetree-python-face")
+    ("o" "Org-mode"    "\\.org$" "filetree-org-mode-face")
+    ("e" "elisp"       "\\.\\(?:el\\|emacs\\)$" "filetree-elisp-face")
+    ("c" "C"           "\\.\\(?:[ch]\\|cpp\\)$" "filetree-C-face")
+    ("d" "PDF"         "\\.pdf$" "filetree-pdf-face")
+    ("m" "Matlab"      "\\.m$"   "filetree-matlab-face")
+    ("t" "Text"        "\\.txt$" "filetree-text-mode-face"))
   "List of file types used for regex filt/expans & for syntax highlighting.
 Each entry of this list is itself a list with the following entries:
 - shortcut key or key sequence
@@ -499,26 +499,29 @@ This is used if the file doesn't match any regex in `filetree-filetype-list'."
                             "Sub-menu prefixes"
                             'face 'transient-heading)))
     :pad-keys ""
-    :setup-children filetree--submenu-setup-children]]
+    :class transient-column :setup-children filetree--submenu-setup-children]]
    
   [["Basic Actions" :pad-keys ""
-    :setup-children filetree--basic-cmd-menu-setup-children]
+    :class transient-column :setup-children filetree--basic-cmd-menu-setup-children]
    ["Navigation" :pad-keys ""
-    :setup-children filetree--navigation-menu-setup-children]
+    :class transient-column :setup-children filetree--navigation-menu-setup-children]
   ["Stack Commands" :pad-keys ""
-   :setup-children filetree--stack-menu-setup-children]])
+   :class transient-column :setup-children filetree--stack-menu-setup-children]])
+
+(defun filetree--key-for (command)
+  "Return key description string for COMMAND in `filetree-mode-map'.
+Return nil if COMMAND is not bound.  Transient requires suffix keys
+to be strings, so the key vector from `where-is-internal' is converted."
+  (let ((key (car (where-is-internal command filetree-mode-map))))
+    (and key (key-description key))))
 
 (defun filetree--submenu-setup-children (_)
   "Setup submenu selections."
   (transient-parse-suffixes
    'filetree-command-help
    (mapcar (lambda (x)
-              (append (list (car (where-is-internal
-                                  (if (car x)
-                                      (car x)
-                                    (nth 2 x))
-                                  filetree-mode-map)))
-                      (cdr x)))
+              (cons (filetree--key-for (or (car x) (nth 2 x)))
+                    (cdr x)))
            '((nil "View modes       - commands to change view" filetree-view-mode-menu)
              (nil "Load cmds        - commands to load filetree from different sources"
                   filetree-load-cmd-menu)
@@ -549,10 +552,12 @@ entry of the list has the following:
 - any additional entries to send to transient--parse-suffixes."
   (transient-parse-suffixes
    'transient--prefix ;;'filetree-load-cmd-menu
-   (mapcar (lambda (x)
-             (append (list (car (where-is-internal (nth 1 x) filetree-mode-map)))
-                     x))
-           child-list)))
+   (delq nil
+         (mapcar (lambda (x)
+                   (let ((key (filetree--key-for (nth 1 x))))
+                     (when key
+                       (cons key x))))
+                 child-list))))
   
 (defun filetree--navigation-menu-setup-children (_)
   "Helper function to generate setup-children for navigation menu."
@@ -609,9 +614,9 @@ entry of the list has the following:
                  ("8" "Depth 8" filetree-set-max-depth-8)
                  ("9" "Depth 9" filetree-set-max-depth-9)]]
   [["Basic Actions" :pad-keys ""
-    :setup-children filetree--basic-cmd-menu-setup-children]
+    :class transient-column :setup-children filetree--basic-cmd-menu-setup-children]
    ["Navigation" :pad-keys ""
-    :setup-children filetree--navigation-menu-setup-children]])
+    :class transient-column :setup-children filetree--navigation-menu-setup-children]])
 
 (defun filetree-filter-by-regex (&optional regex)
   "Filter `filetree-current-file-list' by REGEX and update filetree."
@@ -638,17 +643,17 @@ entry of the list has the following:
                                                "Commands to filter the filetree list."))
 
                 ["Regex filters"
-                 :setup-children filetree--filter-regex-setup-children]
+                 :class transient-column :setup-children filetree--filter-regex-setup-children]
                 [""
                  ("<RET>" "Custom" filetree-filter-by-regex-custom)]
                 ["Other Filters"
                  ("H" "Helm-based filter" filetree-helm-filter)]
                 ["Custom functions"
-                 :setup-children filetree--filter-custom-setup-children]]
+                 :class transient-column :setup-children filetree--filter-custom-setup-children]]
   [["Navigation" :pad-keys ""
-    :setup-children filetree--navigation-menu-setup-children]
+    :class transient-column :setup-children filetree--navigation-menu-setup-children]
    ["Stack Commands" :pad-keys ""
-    :setup-children filetree--stack-menu-setup-children]])
+    :class transient-column :setup-children filetree--stack-menu-setup-children]])
 
 (defun filetree--filter-regex-setup-children (_)
   "Setup regex filter functions."
@@ -657,9 +662,9 @@ entry of the list has the following:
    (mapcar (lambda (x)
               (list (car x)
                     (nth 1 x)
-                    (lambda ()
-                      (interactive)
-                      (filetree-filter-by-regex (nth 2 x)))))
+                    `(lambda ()
+                       (interactive)
+                       (filetree-filter-by-regex ,(nth 2 x)))))
            filetree-filetype-list)))
 
 (defun filetree--filter-custom-setup-children (_)
@@ -669,9 +674,9 @@ entry of the list has the following:
    (mapcar (lambda (x)
               (list (car x)
                     (nth 1 x)
-                    (lambda ()
-                      (interactive)
-                      (filetree--run-custom-function (nth 2 x)))))
+                    `(lambda ()
+                       (interactive)
+                       (filetree--run-custom-function #',(nth 2 x)))))
            filetree-custom-filelist-operations)))
 
 (defun filetree-expand-dir (&optional dir regex recursive)
@@ -725,13 +730,13 @@ Prompt user for regular expression."
                   (filetree--transient-heading "Filetree Expand Menu"
                                                "Commands to expand the filetree list."))
                 ["Regex filters"
-                 :setup-children filetree--expand-setup-children]
+                 :class transient-column :setup-children filetree--expand-setup-children]
                 [""
                  ("<RET>" "Custom" filetree-expand-dir-custom)]]
   [["Navigation" :pad-keys ""
-    :setup-children filetree--navigation-menu-setup-children]
+    :class transient-column :setup-children filetree--navigation-menu-setup-children]
    ["Stack Commands" :pad-keys ""
-    :setup-children filetree--stack-menu-setup-children]])
+    :class transient-column :setup-children filetree--stack-menu-setup-children]])
 
 (defun filetree--expand-setup-children (_)
   "Setup regex expansion functions."
@@ -740,9 +745,9 @@ Prompt user for regular expression."
    (mapcar (lambda (x)
               (list (car x)
                     (nth 1 x)
-                    (lambda ()
-                      (interactive)
-                      (filetree-expand-dir nil (nth 2 x)))))
+                    `(lambda ()
+                       (interactive)
+                       (filetree-expand-dir nil ,(nth 2 x)))))
            filetree-filetype-list)))
 
 ;; wrapper function
@@ -759,14 +764,14 @@ TODO: combine with filetree-expand."
                   (filetree--transient-heading "Filetree Expand Recursively Menu"
                                                "Commands to expand the filetree list."))
                 ["Regex filters"
-                 :setup-children filetree--expand-recursive-setup-children]
+                 :class transient-column :setup-children filetree--expand-recursive-setup-children]
                 [""
                  ("<RET>" "Custom" filetree-expand-dir-recursive-custom)]]
   [["Navigation" :pad-keys ""
-    :setup-children filetree--navigation-menu-setup-children]
+    :class transient-column :setup-children filetree--navigation-menu-setup-children]
    ["Stack Commands" :pad-keys
     ""
-    :setup-children filetree--stack-menu-setup-children]])
+    :class transient-column :setup-children filetree--stack-menu-setup-children]])
 
 (defun filetree--expand-recursive-setup-children (_)
   "TODO: combine with filetree--expand-setup-children."
@@ -775,9 +780,9 @@ TODO: combine with filetree-expand."
    (mapcar (lambda (x)
               (list (car x)
                     (nth 1 x)
-                    (lambda ()
-                      (interactive)
-                      (filetree-expand-dir nil (nth 2 x) t))))
+                    `(lambda ()
+                       (interactive)
+                       (filetree-expand-dir nil ,(nth 2 x) t))))
            filetree-filetype-list)))
 
 (transient-define-prefix filetree-load-cmd-menu ()
@@ -797,11 +802,11 @@ TODO: combine with filetree-expand."
                  ("S" "Save new file list" filetree-save-list)
                  ("D" "Delete file list" filetree-delete-list)]]
   [["Basic Actions" :pad-keys ""
-    :setup-children filetree--basic-cmd-menu-setup-children]
+    :class transient-column :setup-children filetree--basic-cmd-menu-setup-children]
    ["Navigation" :pad-keys ""
-    :setup-children filetree--navigation-menu-setup-children]
+    :class transient-column :setup-children filetree--navigation-menu-setup-children]
    ["Stack Commands" :pad-keys ""
-    :setup-children filetree--stack-menu-setup-children]])
+    :class transient-column :setup-children filetree--stack-menu-setup-children]])
 
 (defun filetree--ops-custom-setup-children (_)
   "Setup custom filter functions."
@@ -810,9 +815,9 @@ TODO: combine with filetree-expand."
    (mapcar (lambda (x)
               (list (car x)
                     (nth 1 x)
-                    (lambda ()
-                      (interactive)
-                      (filetree--run-custom-single-op (nth 2 x)))))
+                    `(lambda ()
+                       (interactive)
+                       (filetree--run-custom-single-op #',(nth 2 x)))))
            filetree-custom-single-operations)))
 
 (transient-define-prefix filetree-file-ops-menu ()
@@ -822,24 +827,24 @@ TODO: combine with filetree-expand."
                                                "Commands acting on file/dir at point."))
                 ["Operations" :pad-keys
                  ""
-                 :setup-children filetree--ops-custom-setup-children]]
+                 :class transient-column :setup-children filetree--ops-custom-setup-children]]
   [["Basic Actions" :pad-keys ""
-    :setup-children filetree--basic-cmd-menu-setup-children]
+    :class transient-column :setup-children filetree--basic-cmd-menu-setup-children]
    ["Navigation" :pad-keys ""
-    :setup-children filetree--navigation-menu-setup-children]
+    :class transient-column :setup-children filetree--navigation-menu-setup-children]
    ["Stack Commands" :pad-keys ""
-    :setup-children filetree--stack-menu-setup-children]])
+    :class transient-column :setup-children filetree--stack-menu-setup-children]])
 
 (defun filetree--marked-ops-custom-setup-children (_)
   "Setup custom filter functions."
   (transient-parse-suffixes
-   'filetree-file-ops-menu
+   'filetree-mark-cmd-menu
    (mapcar (lambda (x)
               (list (car x)
                     (nth 1 x)
-                    (lambda ()
-                      (interactive)
-                      (funcall (nth 2 x) filetree-marked-file-list))))
+                    `(lambda ()
+                       (interactive)
+                       (funcall #',(nth 2 x) filetree-marked-file-list))))
            filetree-custom-marked-file-operations)))
 
 (transient-define-prefix filetree-mark-cmd-menu ()
@@ -865,11 +870,11 @@ TODO: combine with filetree-expand."
                  ("D" "Delete marked files" filetree-delete-marked-files-only)]
 
                 ["Custom Ops" :pad-keys ""
-                 :setup-children filetree--marked-ops-custom-setup-children]]
+                 :class transient-column :setup-children filetree--marked-ops-custom-setup-children]]
   [["Basic Actions" :pad-keys ""
-    :setup-children filetree--basic-cmd-menu-setup-children]
+    :class transient-column :setup-children filetree--basic-cmd-menu-setup-children]
    ["Navigation" :pad-keys ""
-    :setup-children filetree--navigation-menu-setup-children]])
+    :class transient-column :setup-children filetree--navigation-menu-setup-children]])
 
 ;; functions
 (defun filetree-close-session ()
@@ -1030,7 +1035,7 @@ If FILE-OR-DIR not specified, use file or dir at point."
           (setq filetree-current-file-list (delete
                                             nil
                                           (mapcar (lambda (x)
-                                                    (if (string-match
+                                                    (if (string-prefix-p
                                                          file-or-dir
                                                          x)
                                                         x nil))
@@ -1068,7 +1073,7 @@ If file-or-dir not specified, use file or dir at point."
                                                  (substring file-or-dir -1))
                                         ;; removing subdirectory
                                         (mapcar (lambda (x)
-                                                  (if (string-match
+                                                  (if (string-prefix-p
                                                        file-or-dir
                                                        x)
                                                       nil x))
@@ -1170,7 +1175,8 @@ in the filetree."
         (while filetree-marked-file-list
           (setq orig-file (car filetree-marked-file-list))
           (setq filetree-marked-file-list (cdr filetree-marked-file-list))
-          (setq new-file (concat dest-dir (file-name-nondirectory orig-file)))
+          (setq new-file (expand-file-name (file-name-nondirectory orig-file)
+                                            dest-dir))
           (rename-file orig-file new-file 1)
           (setq filetree-current-file-list (delete orig-file
                                                    filetree-current-file-list))
@@ -1195,7 +1201,8 @@ in the filetree."
         (while filetree-marked-file-list
           (setq orig-file (car filetree-marked-file-list))
           (setq filetree-marked-file-list (cdr filetree-marked-file-list))
-          (setq new-file (concat dest-dir (file-name-nondirectory orig-file)))
+          (setq new-file (expand-file-name (file-name-nondirectory orig-file)
+                                            dest-dir))
           (if (not (string= orig-file new-file))
               (progn
                 (copy-file orig-file new-file 1)
@@ -1215,7 +1222,7 @@ If file-or-dir not specified, use file or dir at point."
         ;; add all files in directory to mark list
         (let ((files (delete nil
                              (mapcar (lambda (x)
-                                       (if (string-match
+                                       (if (string-prefix-p
                                             file-or-dir
                                             x)
                                            x nil))
@@ -1253,7 +1260,7 @@ If file-or-dir not specified, use file or dir at point."
   (interactive)
   (if (fboundp func)
       (funcall func (filetree-get-name))
-    (error (concat "Command " func " not found"))))
+    (error "Command %s not found" func)))
 
 (defun filetree-run-magit-status (file-or-dir)
   "Run magit-status on repo for FILE-OR-DIR."
@@ -1491,8 +1498,7 @@ In other wrods go to prev branch of tree."
 
 (defun filetree-print-flat (file-list)
   "Print FILE-LIST in flat format."
-  (let ((first-file (car file-list))
-        (remaining (cdr file-list)))
+  (dolist (first-file file-list)
     (let ((filename (file-name-nondirectory first-file))
           (directory-name (file-name-directory first-file)))
       (insert (filetree-extra-file-info first-file))
@@ -1515,9 +1521,7 @@ In other wrods go to prev branch of tree."
                                     (filetree-close-preview-buffer)
                                     (filetree-close-info-buffer)
                                     (find-file (button-get x 'name)))
-                          'name first-file))
-    (if remaining
-        (filetree-print-flat remaining))))
+                          'name first-file))))
 
 (defun filetree-toggle-flat-vs-tree ()
   "Toggle flat vs tree view."
@@ -1787,7 +1791,7 @@ TODO: Break into smaller functions and clean-up."
   "Create a list of files from FILETREE."
   (if (listp filetree)
       (progn
-        (-flatten (mapcar (lambda (x) (if (eq (car x) "file")
+        (-flatten (mapcar (lambda (x) (if (equal (car x) "file")
                                           (nth 2 x)
                                         (filetree-create-file-list (nth 2 x))))
                           filetree)))
@@ -2243,19 +2247,17 @@ is empty use `filetree-current-file-list'"
                                                               filetree-saved-lists))
                                    :fuzzy-match t)
                          :buffer "*filetree-helm-buffer*")))
-    (if (string= list-name "*New Entry*")
-        (setq list-name (read-string "Enter new list name: ")))
-    ;; first delete previous list-name entry (if any)
-    (setq filetree-saved-lists (delete nil (mapcar (lambda (x)
-                                                     (if (string-match
-                                                          list-name
-                                                          (car x))
-                                                         nil x))
-                                                   filetree-saved-lists)))
-    ;; add new entry
-    (setq filetree-saved-lists (cons (cons list-name (list filetree-current-file-list))
-                                     filetree-saved-lists))
-    (filetree-update-saved-lists-file)))
+    (when list-name
+      (if (string= list-name "*New Entry*")
+          (setq list-name (read-string "Enter new list name: ")))
+      ;; first delete previous list-name entry (if any)
+      (setq filetree-saved-lists (seq-remove (lambda (x)
+                                               (string= list-name (car x)))
+                                             filetree-saved-lists))
+      ;; add new entry
+      (setq filetree-saved-lists (cons (cons list-name (list filetree-current-file-list))
+                                       filetree-saved-lists))
+      (filetree-update-saved-lists-file))))
       
 (defun filetree-delete-list()
   "Delete a file list from the `filetree-saved-list' and save to file."
@@ -2266,13 +2268,11 @@ is empty use `filetree-current-file-list'"
                                                         filetree-saved-lists)
                                    :fuzzy-match t)
                          :buffer "*filetree-helm-buffer*")))
-    (setq filetree-saved-lists (delete nil (mapcar (lambda (x)
-                                                     (if (string-match
-                                                          list-name
-                                                          (car x))
-                                                         nil x))
-                                                   filetree-saved-lists)))
-    (filetree-update-saved-lists-file)))
+    (when list-name
+      (setq filetree-saved-lists (seq-remove (lambda (x)
+                                               (string= list-name (car x)))
+                                             filetree-saved-lists))
+      (filetree-update-saved-lists-file))))
 
 ;; Show commands
 ;; These are commands that are used to populate `filetree-current-file-list'.
